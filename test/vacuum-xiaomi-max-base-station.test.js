@@ -173,7 +173,7 @@ test('pairing adds the base-station capability only for the exact supported mode
     assert.ok(driverCompose.capabilities.includes(BASE_STATION_STATUS_CAPABILITY));
     assert.deepEqual(capabilityCompose, {
         type: 'string',
-        title: { en: 'Base station status' },
+        title: { en: 'Base station status', nl: 'Basisstation' },
         getable: true,
         setable: false,
         insights: false,

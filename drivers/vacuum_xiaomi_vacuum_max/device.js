@@ -754,7 +754,8 @@ class XiaomiVacuumMiotDeviceMax extends Device {
     async _updateBaseStationStatusCapability(modeName) {
         try {
             if (typeof this.hasCapability !== 'function' || !this.hasCapability(BASE_STATION_STATUS_CAPABILITY)) return;
-            await this.setCapabilityValue(BASE_STATION_STATUS_CAPABILITY, modeName);
+            const displayMode = this.getModelIdentifier() === H40.MODEL ? H40.translateStatus(this.homey, modeName) : modeName;
+            await this.setCapabilityValue(BASE_STATION_STATUS_CAPABILITY, displayMode);
         } catch (error) {
             const details = typeof this._getSafeErrorDetails === 'function' ? this._getSafeErrorDetails(error) : (error && error.message) || 'Unknown error';
             if (typeof this.error === 'function') this.error(`[BASE_STATION] Failed to update status capability: ${details}`);
@@ -2595,7 +2596,9 @@ class XiaomiVacuumMiotDeviceMax extends Device {
             const okStates = new Set(['Everything-is-ok', 'OK', 'OK / Busy']);
             if (stateKey === 'cleaning' && okStates.has(err)) safeError = 'OK - Working';
 
-            await this.updateCapabilityValue('vacuum_xiaomi_status', safeError);
+            // Translate only the display sensor; keep the settings and explicit Flow tokens stable.
+            const displayError = this._model === H40.MODEL ? H40.translateStatus(this.homey, safeError) : safeError;
+            await this.updateCapabilityValue('vacuum_xiaomi_status', displayError);
             if (this.getSetting('error') !== err) {
                 await this.setSettings({ error: err }).catch(() => {});
                 if ((device_fault || m40FaultStatus) && err !== 'Everything-is-ok') {

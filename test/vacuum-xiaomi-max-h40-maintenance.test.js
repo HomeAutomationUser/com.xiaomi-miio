@@ -132,3 +132,64 @@ test('pairing and Compose expose the H40 capabilities only on supported models',
         assert.equal(definition.type, cap.startsWith('alarm_') ? 'boolean' : 'number');
     }
 });
+
+test('H40 pairing groups status, alarms and each component’s percent/hours; other models retain their order', () => {
+    const driver = Object.create(VacuumDriver.prototype);
+    driver.manifest = require('../drivers/vacuum_xiaomi_vacuum_max/driver.compose.json');
+    const before = driver.manifest.capabilities.slice();
+    const expected = [
+        'vacuum_xiaomi_status', 'vacuum_xiaomi_base_station_status',
+        'alarm_vacuum_dust_bag', 'alarm_side_brush_work_time',
+        'alarm_main_brush_work_time', 'alarm_filter_work_time',
+        'alarm_vacuum_mop', 'alarm_water_shortage',
+        'vacuum_xiaomi_dust_bag_left_level', 'measure_vacuum_dust_bag_hours',
+        'measure_vacuum_side_brush_life', 'measure_vacuum_side_brush_hours',
+        'measure_vacuum_main_brush_life', 'measure_vacuum_main_brush_hours',
+        'measure_vacuum_filter_life', 'measure_vacuum_filter_hours',
+        'vacuum_xiaomi_mop_life_level', 'measure_vacuum_mop_hours'
+    ];
+    const result = driver.getPairingCapabilities(H40.MODEL);
+    assert.deepEqual(result.filter((id) => expected.includes(id)), expected);
+    assert.deepEqual(result.filter((id) => !expected.includes(id)), before.filter((id) => !expected.includes(id)));
+    assert.deepEqual([...result].sort(), [...before].sort());
+    assert.deepEqual(driver.manifest.capabilities, before);
+    for (const model of ['xiaomi.vacuum.ov21gl', 'xiaomi.vacuum.d102gl', 'xiaomi.vacuum.d109gl', 'xiaomi.vacuum.c102gl', 'xiaomi.vacuum.ov71gl', 'xiaomi.vacuum.d110ch']) {
+        const caps = driver.getPairingCapabilities(model);
+        assert.deepEqual(caps, before.filter((id) => caps.includes(id)));
+    }
+});
+
+test('H40 display translation preserves unknown diagnostics and raw English values', async () => {
+    const nl = require('../locales/nl.json');
+    const en = require('../locales/en.json');
+    const translator = (locale) => ({ __: (key) => key.split('.').reduce((value, part) => value && value[part], locale) || key });
+    const english = translator(en);
+    const dutch = translator(nl);
+    const cases = [
+        ['Everything-is-ok', 'Alles in orde'], ['OK', 'Alles in orde'],
+        ['OK / Busy', 'Bezig'], ['OK - Working', 'Aan het schoonmaken'],
+        ['Idle', 'Stand-by'], ['Drying', 'Drogen'], ['Dust collection', 'Stofreservoir legen'],
+        ['Mop washing', 'Dweil reinigen'], ['Unknown Error', 'Onbekende fout'],
+        ['Unexpected fault 123', 'Unexpected fault 123']
+    ];
+    for (const [raw, translated] of cases) {
+        assert.equal(H40.translateStatus(dutch, raw), translated);
+        assert.equal(H40.translateStatus(english, raw), raw);
+        assert.equal(H40.translateStatus(undefined, raw), raw);
+        assert.equal(H40.translateStatus({ __: (key) => key }, raw), raw);
+    }
+    const capability = 'vacuum_xiaomi_base_station_status';
+    const h40 = createDevice(H40.MODEL, [capability]);
+    h40.device.homey.__ = dutch.__;
+    await h40.device._observeBaseStationMode(0);
+    assert.equal(h40.capabilities.get(capability), 'Stand-by');
+    assert.equal(h40.device._x20BaseStationModeName, 'Idle');
+    await h40.device._observeBaseStationMode(2);
+    assert.equal(h40.capabilities.get(capability), 'Stofreservoir legen');
+    assert.equal(h40.device._x20BaseStationModeName, 'Dust collection');
+    assert.ok(h40.triggers.some((event) => event.id === 'x20_base_station_status_changed' && event.base_status_name === 'Dust collection'));
+    const other = createDevice('xiaomi.vacuum.d102gl', [capability]);
+    other.device.homey.__ = dutch.__;
+    await other.device._updateBaseStationStatusCapability('Idle');
+    assert.equal(other.capabilities.get(capability), 'Idle');
+});
