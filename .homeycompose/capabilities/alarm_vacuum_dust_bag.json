@@ -1,0 +1,10 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Dust bag warning",
+    "nl": "Stofzak waarschuwing"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}

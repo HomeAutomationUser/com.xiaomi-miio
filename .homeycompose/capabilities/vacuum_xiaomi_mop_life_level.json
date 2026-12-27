@@ -1,12 +1,14 @@
 {
   "type": "number",
   "title": {
-    "en": "Mop life remaining"
+    "en": "Mop life remaining",
+    "nl": "Dweil over"
   },
   "getable": true,
   "setable": false,
   "units": {
-    "en": "%"
+    "en": "%",
+    "nl": "%"
   },
   "uiComponent": "sensor"
 }
