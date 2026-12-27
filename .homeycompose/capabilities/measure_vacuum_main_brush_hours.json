@@ -12,5 +12,6 @@
   },
   "decimals": 0,
   "min": 0,
-  "uiComponent": "sensor"
+  "uiComponent": "sensor",
+  "icon": "/assets/icons/vacuum_main_brush.svg"
 }
